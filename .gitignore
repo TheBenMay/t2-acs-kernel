@@ -1,0 +1,9 @@
+.env
+*.env
+.env.*
+*.pem
+*.key
+*.deb
+*.log
+build/
+dist/

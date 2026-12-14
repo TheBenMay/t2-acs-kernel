@@ -1,0 +1,8 @@
+GNU GENERAL PUBLIC LICENSE, Version 2, June 1991
+
+The patches and scripts in this repository are licensed under the GNU General
+Public License, version 2 (GPL-2.0-only), the same licence as the Linux kernel
+they modify.
+
+The full licence text is available at:
+https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
