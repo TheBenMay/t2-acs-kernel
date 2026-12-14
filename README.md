@@ -39,7 +39,7 @@ The patch is a port of Alex Williamson's 2013 patch (updated by Mark Weiman for 
 On a Debian 13 / Proxmox 9 host (root needed only to install build dependencies). It needs about 20 GB of disk and, on a laptop, a lot of patience: expect **1–2 hours** and very hot fans.
 
 ```sh
-git clone <this repo> t2-acs-kernel && cd t2-acs-kernel
+git clone https://github.com/TheBenMay/t2-acs-kernel.git && cd t2-acs-kernel
 KVER=6.18.67 ./scripts/build.sh          # packages end up in build/out/
 ```
 
