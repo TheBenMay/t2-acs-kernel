@@ -99,9 +99,22 @@ grub-set-default 'gnulinux-advanced-<uuid>>gnulinux-6.18.67-1-t2-acs-advanced-<u
    options vfio-pci ids=1002:67ef,1002:aae0 disable_vga=1
    softdep amdgpu pre: vfio-pci
    ```
+4. **Give the guest a VBIOS (needed for macOS).** QEMU cannot read the option ROM of this laptop GPU (`Device ROM size is zero`), and macOS's AMD driver stops during startup without a VBIOS. The host firmware keeps a copy in the ACPI `VFCT` table. Extract it before the GPU is bound, or any time from `/sys/firmware/acpi/tables/VFCT`:
    ```sh
-   qm set <vmid> --hostpci0 0000:01:00,pcie=1,x-vga=1
+   python3 - <<'EOF'
+   import struct
+   d = open('/sys/firmware/acpi/tables/VFCT', 'rb').read()
+   off = struct.unpack_from('<I', d, 36 + 16)[0]
+   bus, dev, fn, ven, did, ssv, ssid, rev, ln = struct.unpack_from('<IIIHHHHII', d, off)
+   img = d[off + 28: off + 28 + ln]
+   assert img[:2] == b'\x55\xaa'
+   open('/usr/share/kvm/polaris-560x.rom', 'wb').write(img)
+   EOF
    ```
+   ```sh
+   qm set <vmid> --hostpci0 0000:01:00,pcie=1,x-vga=1,romfile=polaris-560x.rom
+   ```
+   The image is a legacy (x86) VBIOS. That is what the macOS driver needs, even though OVMF cannot use it for UEFI graphics.
 
 Adjust the PCI IDs for your GPU. Once the GPU is bound to `vfio-pci` the host loses its own display on that GPU, including the **internal panel**, which is wired to the discrete GPU on these machines. Use SSH or the web UI from then on.
 
@@ -113,7 +126,8 @@ On a **MacBookPro15,1** (i9-8950HK, Radeon Pro 560X) running Proxmox VE 9.3 with
 * ✅ `pcie_acs_override=downstream,multifunction` splits the GPU and both Thunderbolt controllers into separate IOMMU groups.
 * ✅ Starting a VM with `hostpci0: 0000:01:00,pcie=1,x-vga=1` no longer unbinds the Thunderbolt USB controllers, so a USB Ethernet dongle on the host keeps working.
 * ✅ A macOS Tahoe (26.x) guest enumerates the GPU (`AMD Radeon Pro 460`, PCIe x4) and loads the native AMD kexts. The VM can be stopped and started repeatedly.
-* ❔ **Not verified:** display output and Metal acceleration inside the guest. No monitor was attached during testing, and macOS did not attach an accelerator to the card. That is a guest/OpenCore question, separate from the kernel.
+* ✅ With the VBIOS passed via `romfile=` (see *Use*, step 4), macOS Tahoe 26.7 loads the AMD driver fully: `AMD Radeon RX 560X`, 4 GB VRAM, **Metal 2**, two accelerators and the AMD framebuffers. Without `romfile=` the driver stops at startup and macOS lists the GPU with no accelerator.
+* ❔ **Not verified:** picture on an attached monitor. macOS enumerates the display connections, but screen output was not inspected during testing.
 
 ## Known limits
 
